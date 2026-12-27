@@ -1738,6 +1738,22 @@ body[data-chapter="3"] .red-vignette {
   .email-shot-frame img {
     max-height: 210px;
   }
+  .finale-stats {
+    margin-top: 14px;
+    gap: 12px;
+  }
+  .stat-tile {
+    padding: 16px 18px;
+    border-radius: 20px;
+  }
+  .stat-big {
+    font-size: clamp(26px, 3.2vw, 38px);
+    margin-top: 6px;
+  }
+  .slop-meter {
+    margin-top: 14px;
+    padding: 14px 20px;
+  }
   .subtitle-inner {
     padding: 9px 16px;
   }
