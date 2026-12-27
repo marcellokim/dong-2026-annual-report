@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DONG 2026: THE ANNUAL REPORT</title>
+  <meta name="theme-color" content="#05050a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/remote.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+</head>
+<body class="mode-loading">
+  <!-- ====================== PRESENTER MODE ====================== -->
+  <div id="presenter-app" class="app-root hidden">
+    <!-- Fullscreen Three.js Canvas -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Atmospheric Overlays -->
+    <div class="ambient-glow" aria-hidden="true"></div>
+    <div class="film-grain" aria-hidden="true"></div>
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="red-vignette" aria-hidden="true"></div>
+
+    <!-- Danmaku Layer -->
+    <div id="danmaku-layer" aria-hidden="true"></div>
+
+    <!-- Chapter 04 Blackout Reveal -->
+    <div id="blackout-overlay" class="blackout-overlay hidden">
+      <div class="blackout-text">One more thing...</div>
+    </div>
+
+    <!-- Start / Unlock Audio Overlay -->
+    <div id="start-overlay" class="start-overlay">
+      <div class="start-card glass">
+        <div class="eyebrow">
+          <span class="pulse-dot"></span>
+          EXECUTIVE EXPERIENCE READY · AUDIO ENABLED
+        </div>
+        <h1 class="start-title">DONG<span class="grad-text">2026</span></h1>
+        <p class="start-sub">
+          THE ANNUAL REPORT<br />
+          <span>최첨단 AI 슬롭 기술로 정성껏 포장한 2026 근황 결산</span>
+        </p>
+        <div class="start-badges">
+          <span class="badge">THREE.JS WEBGL</span>
+          <span class="badge">LIVE MQTT 탄막</span>
+          <span class="badge">AI VOICE NARRATION</span>
+        </div>
+        <button id="btn-start" class="btn-primary btn-glow">
+          <span>ENTER EXPERIENCE</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M5 12h14M13 5l7 7-7 7" />
+          </svg>
+        </button>
+        <div class="start-hint">키보드 ← / → / Space 전환 · Q QR코드 · V 나레이션 · B BGM · T 데모 탄막 · F 전체화면</div>
+      </div>
+    </div>
+
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="hud-brand">
+        <span class="brand-mark">D26</span>
+        <div class="brand-meta">
+          <div class="brand-title">DONG 2026 · ANNUAL REPORT</div>
+          <div class="brand-sub" id="hud-chapter-label">CH 00 / OPENING</div>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <div class="conn-chip" id="hud-conn-chip" title="실시간 탄막 연결 상태">
+          <span class="status-dot" id="hud-status-dot"></span>
+          <span id="hud-audience-count">0명 접속</span>
+          <span class="room-divider">|</span>
+          <span class="room-code" id="hud-room-code">ROOM</span>
+        </div>
+        <button class="icon-btn" id="btn-toggle-qr" title="QR 코드 모달 (Q)">QR</button>
+        <button class="icon-btn" id="btn-toggle-tts" title="나레이션 다시 듣기/중지 (V)">TTS</button>
+        <button class="icon-btn active" id="btn-toggle-bgm" title="BGM 켜기/끄기 (B)">BGM</button>
+        <button class="icon-btn" id="btn-demo-danmaku" title="데모 탄막 5발 발사 (T)">DEMO</button>
+        <button class="icon-btn" id="btn-fullscreen" title="전체화면 (F)">FS</button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main id="stage" class="stage"></main>
+
+    <!-- Cinematic Subtitle Bar -->
+    <div id="subtitle-bar" class="subtitle-bar">
+      <div class="subtitle-inner glass">
+        <span class="subtitle-badge" id="subtitle-speaker">NARRATOR</span>
+        <p id="subtitle-text" class="subtitle-text"></p>
+      </div>
+    </div>
+
+    <!-- Bottom Chapter Navigation -->
+    <footer class="hud-bottom">
+      <button class="nav-arrow" id="btn-prev" aria-label="이전 챕터">←</button>
+      <nav class="chapter-dots" id="chapter-dots" aria-label="챕터 이동"></nav>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="danmaku-counter-pill" id="hud-danmaku-count">0 ROASTS</div>
+      <button class="nav-arrow" id="btn-next" aria-label="다음 챕터">→</button>
+    </footer>
+
+    <!-- QR Modal -->
+    <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card glass">
+        <button class="modal-close" id="btn-close-qr" aria-label="닫기">×</button>
+        <div class="eyebrow">REALTIME ROAST CONTROLLER</div>
+        <h2 class="modal-title">폰으로 QR 찍고 탄막 쏘세요</h2>
+        <div class="qr-frame" id="modal-qr-box"></div>
+        <div class="qr-room-meta">
+          ROOM <strong id="modal-room-code"></strong> · <span id="modal-audience">0명 접속</span>
+        </div>
+        <a id="modal-remote-link" class="remote-link" href="#" target="_blank" rel="noopener">링크 직접 열기</a>
+      </div>
+    </div>
+
+    <!-- Photo Lightbox -->
+    <div id="lightbox" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="lightbox-card glass">
+        <button class="modal-close" id="btn-close-lightbox" aria-label="닫기">×</button>
+        <img id="lightbox-img" src="" alt="" />
+        <div id="lightbox-caption" class="lightbox-caption"></div>
+      </div>
+    </div>
+
+    <!-- Impact Flash & Stamp -->
+    <div id="impact-flash" class="impact-flash" aria-hidden="true"></div>
+    <div id="egen-stamp" class="egen-stamp hidden" aria-hidden="true">
+      <div class="stamp-inner">
+        <span>FINAL DIAGNOSIS</span>
+        <strong>100% 에겐남</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================== MOBILE REMOTE MODE ====================== -->
+  <div id="remote-app" class="remote-root hidden">
+    <div class="remote-bg" aria-hidden="true"></div>
+    <header class="remote-header glass">
+      <div>
+        <div class="remote-title">DONG 2026 <span class="grad-text">ROAST</span></div>
+        <div class="remote-sub">ROOM <span id="remote-room-code">----</span></div>
+      </div>
+      <div class="remote-status" id="remote-status">
+        <span class="status-dot" id="remote-status-dot"></span>
+        <span id="remote-status-text">연결 중...</span>
+      </div>
+    </header>
+
+    <section class="remote-nick-bar glass">
+      <label for="remote-nick">별명</label>
+      <input
+        id="remote-nick"
+        type="text"
+        maxlength="12"
+        placeholder="익명 친구"
+        autocomplete="nickname"
+      />
+      <div class="combo-pill" id="remote-combo">0발</div>
+    </section>
+
+    <section class="remote-grid" id="remote-meme-grid"></section>
+
+    <section class="remote-custom glass">
+      <input
+        id="remote-custom-input"
+        type="text"
+        maxlength="28"
+        placeholder="직접 야유 입력 (최대 28자)"
+        enterkeyhint="send"
+      />
+      <button id="remote-custom-send" class="remote-send-btn">발사</button>
+    </section>
+
+    <footer class="remote-footer">
+      <span id="remote-feedback">버튼을 연타해서 발표 화면을 테러하세요</span>
+    </footer>
+  </div>
+
+  <script type="module">
+    const params = new URLSearchParams(window.location.search);
+    const remoteRoom = params.get('remote');
+    if (remoteRoom) {
+      document.body.className = 'mode-remote';
+      document.getElementById('remote-app').classList.remove('hidden');
+      const { initRemote } = await import('./js/remote.js');
+      initRemote(remoteRoom);
+    } else {
+      document.body.className = 'mode-presenter';
+      document.getElementById('presenter-app').classList.remove('hidden');
+      const { initPresenter } = await import('./js/presenter.js');
+      initPresenter();
+    }
+  </script>
+</body>
+</html>
