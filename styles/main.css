@@ -513,49 +513,49 @@ body[data-chapter="3"] .red-vignette {
 
 .hero-title {
   font-family: var(--font-display);
-  font-size: clamp(36px, 5.2vw, 72px);
+  font-size: clamp(32px, min(4.6vw, 6.4vh), 64px);
   font-weight: 800;
   line-height: 0.98;
   letter-spacing: -0.03em;
 }
 
 .hero-title.opening {
-  font-size: clamp(44px, 6.2vw, 86px);
+  font-size: clamp(38px, min(5.6vw, 7.6vh), 80px);
 }
 
 .hero-ko {
-  margin-top: 14px;
-  font-size: clamp(20px, 2.3vw, 28px);
+  margin-top: 10px;
+  font-size: clamp(18px, min(2.1vw, 2.8vh), 26px);
   font-weight: 700;
   color: var(--text);
   letter-spacing: -0.01em;
 }
 
 .hero-desc {
-  margin-top: 12px;
-  font-size: 15px;
-  line-height: 1.65;
+  margin-top: 10px;
+  font-size: clamp(13px, 1.8vh, 14.5px);
+  line-height: 1.55;
   color: var(--text-dim);
   max-width: 58ch;
 }
 
 .badge-row {
-  margin-top: 20px;
+  margin-top: 16px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
 .kpi-grid {
-  margin-top: 24px;
+  margin-top: 16px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .kpi-card {
-  padding: 16px 18px;
-  border-radius: 18px;
+  padding: 12px 14px;
+  border-radius: 16px;
   position: relative;
   overflow: hidden;
 }
@@ -974,7 +974,7 @@ body[data-chapter="3"] .red-vignette {
 .xray-svg {
   width: 100%;
   height: auto;
-  max-height: 255px;
+  max-height: clamp(165px, 27vh, 245px);
   display: block;
 }
 
@@ -1142,22 +1142,22 @@ body[data-chapter="3"] .red-vignette {
 
 /* Ch 02 ECG Panel */
 .ecg-panel {
-  margin-top: 20px;
-  padding: 18px 20px;
-  border-radius: 22px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 20px;
 }
 
 .ecg-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   gap: 12px;
 }
 
 .bpm-readout {
   font-family: var(--font-display);
-  font-size: 32px;
+  font-size: clamp(22px, 3vh, 30px);
   font-weight: 800;
   color: #a3e635;
   text-shadow: 0 0 18px rgba(163, 230, 53, 0.45);
@@ -1170,7 +1170,7 @@ body[data-chapter="3"] .red-vignette {
 
 #ecg-canvas {
   width: 100%;
-  height: 112px;
+  height: clamp(68px, 11vh, 100px);
   display: block;
   border-radius: 12px;
   background: rgba(0, 12, 16, 0.65);
@@ -1179,18 +1179,18 @@ body[data-chapter="3"] .red-vignette {
 
 /* Ch 03 Incident Timeline */
 .timeline {
-  margin-top: 18px;
+  margin-top: 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .timeline-item {
   display: grid;
-  grid-template-columns: 76px 1fr;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: 16px;
+  grid-template-columns: 72px 1fr;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
   background: rgba(239, 68, 68, 0.08);
   border: 1px solid rgba(239, 68, 68, 0.28);
   align-items: center;
@@ -1645,6 +1645,105 @@ body[data-chapter="3"] .red-vignette {
 @keyframes stampSlam {
   0% { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scale(2.8); }
   100% { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); }
+}
+
+/* Compact laptop height safeguard (e.g. 1280x720) */
+@media (max-height: 820px) and (min-width: 981px) {
+  .stage {
+    padding: 72px 40px 138px;
+  }
+  .hero-kicker {
+    margin-bottom: 8px;
+    font-size: 11px;
+  }
+  .hero-title {
+    font-size: clamp(28px, 4.8vh, 44px);
+  }
+  .hero-title.opening {
+    font-size: clamp(34px, 5.8vh, 56px);
+  }
+  .hero-ko {
+    margin-top: 6px;
+    font-size: 18px;
+  }
+  .hero-desc {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .kpi-grid {
+    margin-top: 10px;
+  }
+  .kpi-card {
+    padding: 9px 12px;
+  }
+  .kpi-value {
+    margin-top: 4px;
+    font-size: 19px;
+  }
+  .ecg-panel {
+    margin-top: 10px;
+    padding: 10px 14px;
+  }
+  .timeline {
+    margin-top: 10px;
+    gap: 6px;
+  }
+  .timeline-item {
+    padding: 7px 11px;
+  }
+  .timeline-body {
+    font-size: 12px;
+  }
+  .damage-bars {
+    margin-top: 10px;
+  }
+  .damage-bar-card {
+    padding: 8px 11px;
+  }
+  .f45-monitor,
+  .xray-dossier,
+  .email-showcase {
+    padding: 14px 16px;
+  }
+  .phase-list {
+    margin-top: 10px;
+    gap: 8px;
+  }
+  .mini-telemetry-grid {
+    margin-top: 10px;
+  }
+  .mini-tile {
+    padding: 7px 9px;
+  }
+  .archive-stamp {
+    margin-top: 8px;
+    padding: 7px 10px;
+  }
+  .xray-stage {
+    margin-top: 8px;
+    padding: 4px 8px;
+  }
+  .xray-diagnosis {
+    margin-top: 8px;
+    padding: 7px 10px;
+  }
+  .denied-row {
+    margin-top: 6px;
+  }
+  .email-shot-frame {
+    padding: 12px;
+    margin-top: 10px;
+  }
+  .email-shot-frame img {
+    max-height: 210px;
+  }
+  .subtitle-inner {
+    padding: 9px 16px;
+  }
+  .subtitle-text {
+    font-size: 13px;
+  }
 }
 
 /* Responsive fallback for smaller laptops */
