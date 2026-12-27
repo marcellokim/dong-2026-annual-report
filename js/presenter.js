@@ -1,11 +1,18 @@
 // =========================================================
 // DONG 2026 — Main Presenter Controller
 // =========================================================
-import { CHAPTERS, MEME_BUTTONS } from './config.js';
-import { Scene3DEngine } from './scene3d.js';
+import { APP_CONFIG, CHAPTERS, MEME_BUTTONS } from './config.js';
 import { AudioEngine } from './audio.js';
 import { RealtimeRoom, getOrCreateRoomId } from './realtime.js';
 import { DanmakuManager } from './danmaku.js';
+import { keepAwake } from './wakelock.js';
+
+const NOOP_SCENE = {
+  setChapter() {},
+  pulseOnDanmaku() {},
+  triggerImpact() {},
+  triggerCelebrate() {},
+};
 
 function escapeHtml(str) {
   return String(str)
@@ -39,14 +46,16 @@ function renderQrInto(container, text) {
   }, 500);
 }
 
-export function initPresenter() {
+export async function initPresenter() {
   const roomId = getOrCreateRoomId();
   const remoteUrl = buildRemoteUrl(roomId);
+  const statsKey = `dong2026_stats_${roomId}`;
 
   const stageEl = document.getElementById('stage');
   const dotsEl = document.getElementById('chapter-dots');
   const hudChapterLabel = document.getElementById('hud-chapter-label');
   const hudRoomCode = document.getElementById('hud-room-code');
+  const hudJoinCode = document.getElementById('hud-join-code');
   const hudAudience = document.getElementById('hud-audience-count');
   const hudStatusDot = document.getElementById('hud-status-dot');
   const hudDanmakuCount = document.getElementById('hud-danmaku-count');
@@ -60,38 +69,100 @@ export function initPresenter() {
   const impactFlash = document.getElementById('impact-flash');
   const egenStamp = document.getElementById('egen-stamp');
   const presenterRoot = document.getElementById('presenter-app');
+  const toastStack = document.getElementById('toast-stack');
+  const connBanner = document.getElementById('conn-banner');
 
   hudRoomCode.textContent = roomId;
+  if (hudJoinCode) hudJoinCode.textContent = roomId;
   document.getElementById('modal-room-code').textContent = roomId;
   const modalLink = document.getElementById('modal-remote-link');
   modalLink.href = remoteUrl;
   modalLink.textContent = remoteUrl;
   renderQrInto(document.getElementById('modal-qr-box'), remoteUrl);
 
-  // Core engines
-  const scene3d = new Scene3DEngine(document.getElementById('bg-canvas'));
-  const audio = new AudioEngine();
-  const danmaku = new DanmakuManager(document.getElementById('danmaku-layer'), {
-    onStatsUpdate: (snap) => {
-      hudDanmakuCount.textContent = `${snap.total} ROASTS`;
-      if (currentIndex === 5) updateFinaleStats(snap);
-    },
-  });
+  const toastLog = [];
+  const narrationLog = [];
+  const visited = new Set();
 
+  function showToast(text) {
+    toastLog.push(text);
+    if (!toastStack) return;
+    while (toastStack.children.length >= 3) {
+      toastStack.firstElementChild?.remove();
+    }
+    const el = document.createElement('div');
+    el.className = 'toast-item glass';
+    el.textContent = text;
+    toastStack.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), 350);
+    }, 3200);
+  }
+
+  // Core engines (lazy Three.js import so WebGL/import failure never breaks presenter)
+  let scene3d = NOOP_SCENE;
+  try {
+    const mod = await import('./scene3d.js');
+    scene3d = new mod.Scene3DEngine(document.getElementById('bg-canvas'));
+  } catch (e) {
+    console.warn('3D scene disabled:', e);
+  }
+
+  const audio = new AudioEngine();
   let audienceCount = 0;
   let currentIndex = 0;
   let started = false;
   let ecgRaf = null;
   let ecgOverdrive = false;
   let ch04RevealedOnce = false;
+  let lastPopAt = 0;
+  let bannerTimer = null;
 
-  const realtime = new RealtimeRoom({
+  const danmaku = new DanmakuManager(document.getElementById('danmaku-layer'), {
+    onStatsUpdate: (snap) => {
+      hudDanmakuCount.textContent = `${snap.total} ROASTS`;
+      if (currentIndex === 5) updateFinaleStats(snap);
+      try {
+        sessionStorage.setItem(statsKey, JSON.stringify(danmaku.serialize()));
+      } catch {
+        // ignore storage errors
+      }
+    },
+  });
+
+  // Restore stats on accidental reload in same tab/session
+  try {
+    const saved = sessionStorage.getItem(statsKey);
+    if (saved) danmaku.restore(JSON.parse(saved));
+  } catch {
+    // ignore
+  }
+
+  let realtime;
+  const syncState = () => {
+    realtime?.publishState({ chapter: currentIndex, started });
+  };
+
+  realtime = new RealtimeRoom({
     roomId,
     role: 'presenter',
     onStatus: (state) => {
       hudStatusDot.classList.remove('connecting', 'offline');
-      if (state === 'connecting') hudStatusDot.classList.add('connecting');
-      if (state === 'offline') hudStatusDot.classList.add('offline');
+      if (state === 'online') {
+        clearTimeout(bannerTimer);
+        bannerTimer = null;
+        connBanner?.classList.add('hidden');
+        syncState();
+      } else {
+        if (state === 'connecting') hudStatusDot.classList.add('connecting');
+        if (state === 'offline') hudStatusDot.classList.add('offline');
+        if (!bannerTimer) {
+          bannerTimer = setTimeout(() => {
+            connBanner?.classList.remove('hidden');
+          }, 4000);
+        }
+      }
     },
     onPresence: (count) => {
       audienceCount = count;
@@ -101,13 +172,21 @@ export function initPresenter() {
       const openingAud = document.getElementById('opening-audience');
       if (openingAud) openingAud.textContent = text;
     },
+    onJoin: (nick) => {
+      showToast(`🎉 ${nick} 입장`);
+    },
     onDanmaku: (msg) => {
       danmaku.spawn(msg);
       scene3d.pulseOnDanmaku(msg.color);
-      audio.playDanmakuPop();
+      const now = performance.now();
+      if (now - lastPopAt > 90) {
+        lastPopAt = now;
+        audio.playDanmakuPop();
+      }
     },
   });
   realtime.connect();
+  setInterval(syncState, APP_CONFIG.stateIntervalMs);
 
   // Build bottom chapter dots
   CHAPTERS.forEach((ch) => {
@@ -696,11 +775,14 @@ export function initPresenter() {
         scene3d.triggerCelebrate();
         for (let i = 0; i < 6; i++) {
           setTimeout(() => {
-            danmaku.spawn({
-              text: i % 2 === 0 ? '율촌 폼 미쳤다' : '유일한 알맹이',
-              nick: 'SYSTEM',
-              color: '#fbbf24',
-            });
+            danmaku.spawn(
+              {
+                text: i % 2 === 0 ? '율촌 폼 미쳤다' : '유일한 알맹이',
+                nick: 'SYSTEM',
+                color: '#fbbf24',
+              },
+              { system: true }
+            );
           }, i * 160);
         }
       });
@@ -755,11 +837,16 @@ export function initPresenter() {
     currentIndex = index;
     scene3d.setChapter(index, ch.theme);
     renderChapter(index);
+    syncState();
 
     if (started && withSound) {
       audio.playTransition();
       if (index === 4) audio.playPrestigeChord();
-      audio.playNarration(ch.audio, ch.ttsText);
+      if (!visited.has(index)) {
+        visited.add(index);
+        narrationLog.push(index);
+        audio.playNarration(ch.audio, ch.ttsText);
+      }
     }
   }
 
@@ -789,9 +876,13 @@ export function initPresenter() {
     samples.forEach((m, i) => {
       setTimeout(() => {
         const msg = { text: m.text, nick: fakeNicks[i % fakeNicks.length], color: m.color };
-        danmaku.spawn(msg);
+        danmaku.spawn(msg, { system: true });
         scene3d.pulseOnDanmaku(msg.color);
-        audio.playDanmakuPop();
+        const now = performance.now();
+        if (now - lastPopAt > 90) {
+          lastPopAt = now;
+          audio.playDanmakuPop();
+        }
       }, i * 240);
     });
   }
@@ -799,23 +890,79 @@ export function initPresenter() {
   // Initial silent render of Ch 00
   applyChapter(0, { withSound: false });
 
+  // Idle cursor / HUD auto-hide
+  let idleTimer = null;
+  const resetIdle = () => {
+    presenterRoot.classList.remove('is-idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (started && qrModal.classList.contains('hidden') && lightbox.classList.contains('hidden')) {
+        presenterRoot.classList.add('is-idle');
+      }
+    }, 2500);
+  };
+  window.addEventListener('pointermove', resetIdle, { passive: true });
+  window.addEventListener('pointerdown', resetIdle, { passive: true });
+
+  // Touch swipe navigation on stage
+  let swipeStart = null;
+  stageEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    swipeStart = { x: e.clientX, y: e.clientY };
+  });
+  stageEl.addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'touch' || !swipeStart) return;
+    const dx = e.clientX - swipeStart.x;
+    const dy = e.clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 50) {
+      goToChapter(dx < 0 ? currentIndex + 1 : currentIndex - 1);
+    }
+  });
+
+  // Blur clicked buttons so Space / Enter always acts as slide navigation
+  presenterRoot.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('button');
+    if (btn) setTimeout(() => btn.blur(), 0);
+  });
+
   // Start overlay
-  document.getElementById('btn-start').addEventListener('click', () => {
+  function startShow() {
+    if (started) return;
     started = true;
     audio.unlock();
+    keepAwake();
     const overlay = document.getElementById('start-overlay');
     overlay.classList.add('leaving');
     setTimeout(() => overlay.classList.add('hidden'), 620);
     audio.playTransition();
-    audio.playNarration(CHAPTERS[currentIndex].audio, CHAPTERS[currentIndex].ttsText);
+    if (!visited.has(currentIndex)) {
+      visited.add(currentIndex);
+      narrationLog.push(currentIndex);
+      audio.playNarration(CHAPTERS[currentIndex].audio, CHAPTERS[currentIndex].ttsText);
+    }
+    syncState();
+    resetIdle();
+  }
+
+  document.getElementById('btn-start').addEventListener('click', () => {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    startShow();
+  });
+  document.getElementById('btn-start-windowed')?.addEventListener('click', () => {
+    startShow();
   });
 
   // Buttons
   document.getElementById('btn-prev').addEventListener('click', () => goToChapter(currentIndex - 1));
   document.getElementById('btn-next').addEventListener('click', () => goToChapter(currentIndex + 1));
 
-  const toggleQr = () => qrModal.classList.toggle('hidden');
+  const toggleQr = () => {
+    qrModal.classList.toggle('hidden');
+    resetIdle();
+  };
   document.getElementById('btn-toggle-qr').addEventListener('click', toggleQr);
+  document.getElementById('btn-join-chip')?.addEventListener('click', toggleQr);
   document.getElementById('btn-close-qr').addEventListener('click', () => qrModal.classList.add('hidden'));
   qrModal.addEventListener('click', (e) => {
     if (e.target === qrModal) qrModal.classList.add('hidden');
@@ -856,22 +1003,44 @@ export function initPresenter() {
     }
   });
 
-  // Keyboard shortcuts
+  // Keyboard & presentation clicker shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
     if (!started && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
       document.getElementById('btn-start').click();
       return;
     }
+    const navKeys = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'ArrowLeft', 'ArrowUp', 'PageUp', 'Home', 'End'];
+    if (e.repeat && navKeys.includes(e.key)) return;
+
     switch (e.key) {
       case 'ArrowRight':
+      case 'ArrowDown':
+      case 'PageDown':
       case ' ':
         e.preventDefault();
         goToChapter(currentIndex + 1);
         break;
+      case 'Enter':
+        if (e.target === document.body) {
+          e.preventDefault();
+          goToChapter(currentIndex + 1);
+        }
+        break;
       case 'ArrowLeft':
+      case 'ArrowUp':
+      case 'PageUp':
         e.preventDefault();
         goToChapter(currentIndex - 1);
+        break;
+      case 'Home':
+        e.preventDefault();
+        goToChapter(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        goToChapter(CHAPTERS.length - 1);
         break;
       case '1':
       case '2':
@@ -907,4 +1076,13 @@ export function initPresenter() {
         break;
     }
   });
+
+  window.__dong = {
+    realtime,
+    danmaku,
+    getIndex: () => currentIndex,
+    goToChapter,
+    toastLog,
+    narrationLog,
+  };
 }

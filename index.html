@@ -2,26 +2,40 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>DONG 2026: THE ANNUAL REPORT</title>
   <meta name="theme-color" content="#05050a" />
+  <script>
+    window.__dongErrors = [];
+    window.addEventListener('error', (e) => window.__dongErrors.push(String(e.message || e)));
+    window.addEventListener('unhandledrejection', (e) => window.__dongErrors.push(String(e.reason || e)));
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles/main.css?v=3" />
-  <link rel="stylesheet" href="./styles/remote.css?v=3" />
+  <link rel="stylesheet" href="./styles/main.css?v=4" />
+  <link rel="stylesheet" href="./styles/remote.css?v=4" />
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        "three": "./vendor/three.module.js?v=4",
+        "./js/config.js": "./js/config.js?v=4",
+        "./js/presenter.js": "./js/presenter.js?v=4",
+        "./js/remote.js": "./js/remote.js?v=4",
+        "./js/join.js": "./js/join.js?v=4",
+        "./js/realtime.js": "./js/realtime.js?v=4",
+        "./js/scene3d.js": "./js/scene3d.js?v=4",
+        "./js/audio.js": "./js/audio.js?v=4",
+        "./js/danmaku.js": "./js/danmaku.js?v=4",
+        "./js/wakelock.js": "./js/wakelock.js?v=4"
       }
     }
   </script>
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <script src="./vendor/mqtt.min.js?v=4" defer></script>
+  <script src="./vendor/qrcode.min.js?v=4" defer></script>
 </head>
 <body class="mode-loading">
   <!-- ====================== PRESENTER MODE ====================== -->
@@ -37,6 +51,10 @@
 
     <!-- Danmaku Layer -->
     <div id="danmaku-layer" aria-hidden="true"></div>
+
+    <!-- Join Toasts & Connection Banner -->
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+    <div id="conn-banner" class="conn-banner hidden" role="status">📡 실시간 탄막 재연결 중…</div>
 
     <!-- Chapter 04 Blackout Reveal -->
     <div id="blackout-overlay" class="blackout-overlay hidden">
@@ -60,13 +78,13 @@
           <span class="badge">LIVE MQTT 탄막</span>
           <span class="badge">AI VOICE NARRATION</span>
         </div>
-        <button id="btn-start" class="btn-primary btn-glow">
-          <span>ENTER EXPERIENCE</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-            <path d="M5 12h14M13 5l7 7-7 7" />
-          </svg>
-        </button>
-        <div class="start-hint">키보드 ← / → / Space 전환 · Q QR코드 · V 나레이션 · B BGM · T 데모 탄막 · F 전체화면</div>
+        <div class="start-actions">
+          <button id="btn-start" class="btn-primary btn-glow">
+            <span>⛶ 전체화면으로 시작</span>
+          </button>
+          <button id="btn-start-windowed" class="btn-secondary">창 모드로 시작</button>
+        </div>
+        <div class="start-hint">키보드 ← / → / Space / PageDown 전환 · Q 대형 QR · V 나레이션 · B BGM · T 데모 탄막 · F 전체화면</div>
       </div>
     </div>
 
@@ -79,6 +97,10 @@
           <div class="brand-sub" id="hud-chapter-label">CH 00 / OPENING</div>
         </div>
       </div>
+
+      <button class="hud-join" id="btn-join-chip" title="대형 QR 열기 (Q)">
+        📱 참여 <strong id="hud-join-code"></strong>
+      </button>
 
       <div class="hud-controls">
         <div class="conn-chip" id="hud-conn-chip" title="실시간 탄막 연결 상태">
@@ -117,15 +139,16 @@
       <button class="nav-arrow" id="btn-next" aria-label="다음 챕터">→</button>
     </footer>
 
-    <!-- QR Modal -->
+    <!-- Giant QR Modal -->
     <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-      <div class="modal-card glass">
+      <div class="modal-card modal-card-giant glass">
         <button class="modal-close" id="btn-close-qr" aria-label="닫기">×</button>
         <div class="eyebrow">REALTIME ROAST CONTROLLER</div>
-        <h2 class="modal-title">폰으로 QR 찍고 탄막 쏘세요</h2>
-        <div class="qr-frame" id="modal-qr-box"></div>
+        <h2 class="modal-title">폰 카메라로 스캔하고 탄막 쏘기</h2>
+        <div class="qr-frame qr-frame-giant" id="modal-qr-box"></div>
+        <div class="giant-room-code" id="modal-room-code"></div>
         <div class="qr-room-meta">
-          ROOM <strong id="modal-room-code"></strong> · <span id="modal-audience">0명 접속</span>
+          <span id="modal-audience">0명 접속</span> · 코드 직접 입력도 가능
         </div>
         <a id="modal-remote-link" class="remote-link" href="#" target="_blank" rel="noopener">링크 직접 열기</a>
       </div>
@@ -150,6 +173,31 @@
     </div>
   </div>
 
+  <!-- ====================== MOBILE JOIN MODE ====================== -->
+  <div id="join-app" class="remote-root join-root hidden">
+    <div class="remote-bg" aria-hidden="true"></div>
+    <div class="join-card glass">
+      <div class="eyebrow">DONG 2026 · LIVE ROAST</div>
+      <h1 class="join-title">방 코드 입력</h1>
+      <p class="join-sub">발표 화면 QR 옆 6자리 코드를 입력하세요</p>
+      <form id="join-form" class="join-form" novalidate>
+        <input
+          id="join-code"
+          type="text"
+          maxlength="10"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder="ABC123"
+          enterkeyhint="go"
+        />
+        <button id="join-submit" type="submit" class="remote-send-btn join-submit-btn">입장하기</button>
+      </form>
+      <p id="join-error" class="join-error hidden">코드는 영문/숫자 4~10자예요</p>
+      <a class="join-presenter-link" href="?presenter=1">이 기기로 발표하기 →</a>
+    </div>
+  </div>
+
   <!-- ====================== MOBILE REMOTE MODE ====================== -->
   <div id="remote-app" class="remote-root hidden">
     <div class="remote-bg" aria-hidden="true"></div>
@@ -164,6 +212,14 @@
       </div>
     </header>
 
+    <section id="remote-live" class="remote-live glass" data-state="waiting">
+      <span class="live-dot" aria-hidden="true"></span>
+      <div class="live-meta">
+        <div id="remote-live-label" class="live-label">발표 시작 대기 중</div>
+        <div id="remote-live-title" class="live-title">곧 시작 — 미리 탄막 장전!</div>
+      </div>
+    </section>
+
     <section class="remote-nick-bar glass">
       <label for="remote-nick">별명</label>
       <input
@@ -173,7 +229,13 @@
         placeholder="익명 친구"
         autocomplete="nickname"
       />
+      <button type="button" id="remote-nick-shuffle" class="nick-shuffle-btn" title="랜덤 별명" aria-label="랜덤 별명">🎲</button>
       <div class="combo-pill" id="remote-combo">0발</div>
+    </section>
+
+    <section class="remote-context">
+      <div class="section-label" id="remote-context-label">이 챕터 전용 리액션</div>
+      <div class="remote-context-grid" id="remote-context-grid"></div>
     </section>
 
     <section class="remote-grid" id="remote-meme-grid"></section>
@@ -189,24 +251,39 @@
       <button id="remote-custom-send" class="remote-send-btn">발사</button>
     </section>
 
-    <footer class="remote-footer">
-      <span id="remote-feedback">버튼을 연타해서 발표 화면을 테러하세요</span>
-    </footer>
+    <section class="remote-feed glass">
+      <div class="section-label">실시간 탄막</div>
+      <ul id="remote-feed-list" class="feed-list"></ul>
+    </section>
+
+    <div class="remote-feedback-pill glass" id="remote-feedback" role="status" aria-live="polite">
+      버튼을 연타해서 발표 화면을 테러하세요
+    </div>
   </div>
 
   <script type="module">
     const params = new URLSearchParams(window.location.search);
     const remoteRoom = params.get('remote');
+    const isMobileLike =
+      !params.has('presenter') &&
+      !/room=/i.test(window.location.hash) &&
+      (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 820);
+
     if (remoteRoom) {
       document.body.className = 'mode-remote';
       document.getElementById('remote-app').classList.remove('hidden');
       const { initRemote } = await import('./js/remote.js');
       initRemote(remoteRoom);
+    } else if (isMobileLike) {
+      document.body.className = 'mode-remote';
+      document.getElementById('join-app').classList.remove('hidden');
+      const { initJoin } = await import('./js/join.js');
+      initJoin();
     } else {
       document.body.className = 'mode-presenter';
       document.getElementById('presenter-app').classList.remove('hidden');
       const { initPresenter } = await import('./js/presenter.js');
-      initPresenter();
+      await initPresenter();
     }
   </script>
 </body>

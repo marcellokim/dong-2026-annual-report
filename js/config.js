@@ -11,7 +11,19 @@ export const APP_CONFIG = {
   topicPrefix: 'dong2026/annual-report',
   presenceIntervalMs: 5000,
   presenceTtlMs: 14000,
+  stateIntervalMs: 5000,
+  stateStaleMs: 15000,
 };
+
+export const NICK_ADJ = ['졸린', '배고픈', '에겐', '테토', '현타온', '과몰입', '억까당한', '퇴근한'];
+export const NICK_NOUN = ['망동', '동보', '인턴', '헬린이', '줴줴', '티원팬'];
+
+export function randomNick() {
+  const adj = NICK_ADJ[Math.floor(Math.random() * NICK_ADJ.length)];
+  const noun = NICK_NOUN[Math.floor(Math.random() * NICK_NOUN.length)];
+  const num = 10 + Math.floor(Math.random() * 90);
+  return `${adj} ${noun}${num}`.slice(0, 12);
+}
 
 export const MEME_BUTTONS = [
   { id: 'jje', text: '줴줴이야~', color: '#a855f7' },
@@ -40,6 +52,7 @@ export const CHAPTERS = [
       '99.97% PURE AI SLOP',
       'ZERO SUBSTANCE GUARANTEED',
     ],
+    reactions: ['시작부터 AI냄새', '기대 0%', '빨리 해라'],
     audio: './assets/audio/ch00.mp3',
     ttsText:
       'Ladies and gentlemen. Welcome to the 2026 Annual Report of Dong. Engineered with cutting-edge artificial intelligence, and virtually zero actual substance. Please scan the code and prepare to roast.',
@@ -64,6 +77,7 @@ export const CHAPTERS = [
       { label: 'NETWORK SYNERGY', value: '99.8%', sub: '인턴 친구들 획득' },
       { label: 'CAR BUYING ODDS', value: '0.00%', sub: '여전히 지하철 통근' },
     ],
+    reactions: ['BMW 뽑아줘', '지하철 CEO', '독일 감성ㅋㅋ'],
     photos: [
       {
         src: './assets/photos/bmw-1.jpg',
@@ -111,6 +125,7 @@ export const CHAPTERS = [
       { label: 'SOUL EXIT RATE', value: '94.2%', sub: '영혼 이탈률' },
       { label: 'MUSCLE DEFENSE', value: '측정불가', sub: '근손실 방어율' },
     ],
+    reactions: ['3일 컷 예상', '영혼 가출', '근손실 ㅠ'],
     telemetry: {
       archiveNote: 'PHOTO ARCHIVE: 0 FILES (운동 후 손 떨려서 촬영 불가)',
       phases: [
@@ -168,6 +183,7 @@ export const CHAPTERS = [
       rejectedIds: ['03년생 학생증', '병원 진단서'],
       cctvNote: 'CCTV ARCHIVE: [REDACTED — 수치심 보호 프로토콜]',
     },
+    reactions: ['입장거부ㅋㅋ', '새끼손가락 RIP', '벽 승리'],
     audio: './assets/audio/ch03.mp3',
     ttsText:
       'Alert. Critical hardware failure detected yesterday at a local PC Bang. Following an outrageous ID rejection of an oh-three friend, Dong unleashed a furious kinetic strike. The wall sustained zero damage. His pinky finger, however, did not survive. Final classification: peak Egen-nam.',
@@ -199,6 +215,7 @@ export const CHAPTERS = [
       badge: 'VERIFIED · 100% REAL SUBSTANCE',
       caption: '법무법인(유) 율촌 피플팀 합격 이메일 원문',
     },
+    reactions: ['율촌 폼 미쳤다', '갑자기 진지', '밥 사라'],
     audio: './assets/audio/ch04.mp3',
     ttsText:
       'And... one more thing. Amid all this glorious AI slop, one undeniable milestone awaits. Joining the Strategy Team at Yulchon. Yes, you already knew this. Now admire it in three dimensions.',
@@ -218,6 +235,7 @@ export const CHAPTERS = [
     title: 'THANK YOU FOR\nENDURING THIS.',
     koTitle: '실시간 탄막 결산 & 질의응답',
     desc: '알맹이 없는 과잉 엔지니어링 발표를 끝까지 봐주셔서 감사합니다. 질문, 야유, 그리고 제 새끼손가락에 대한 의학적 조언을 받겠습니다.',
+    reactions: ['박수 👏', '앵콜', '퇴근하자'],
     audio: './assets/audio/ch05.mp3',
     ttsText:
       'Thank you for enduring this over-engineered masterpiece of minimal substance. Questions, roasts, and medical advice for my pinky are now open.',

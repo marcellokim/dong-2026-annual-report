@@ -377,12 +377,14 @@ body[data-chapter="3"] .red-vignette {
   border-radius: 12px;
   display: grid;
   place-items: center;
-  font-family: var(--font-display);
-  font-size: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 800;
+  letter-spacing: -0.02em;
   color: #05050a;
   background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
   box-shadow: 0 0 24px var(--theme-glow);
+  flex-shrink: 0;
 }
 
 .brand-title {
@@ -1791,4 +1793,189 @@ body[data-chapter="3"] .red-vignette {
   .brand-meta {
     display: none;
   }
+}
+
+/* ================= UX OVERHAUL: JOIN CHIP, GIANT QR, TOAST, IDLE, COMBO ================= */
+.start-actions {
+  margin-top: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.start-actions .btn-primary {
+  margin-top: 0;
+}
+
+.btn-secondary {
+  appearance: none;
+  border: 1px solid var(--border-bright);
+  border-radius: 999px;
+  padding: 10px 22px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover {
+  color: var(--text);
+  border-color: var(--accent-2);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.hud-join {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 55%, rgba(255, 255, 255, 0.2));
+  background: rgba(6, 10, 22, 0.72);
+  backdrop-filter: blur(14px);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent-2) 26%, transparent);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.hud-join strong {
+  color: var(--accent-2);
+  letter-spacing: 0.12em;
+}
+
+.hud-join:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-2);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--accent-2) 48%, transparent);
+}
+
+/* Idle mode: hide clutter during live presenting */
+.hud-controls,
+.hud-bottom {
+  transition: opacity 0.4s ease;
+}
+
+.app-root.is-idle {
+  cursor: none;
+}
+
+.app-root.is-idle .hud-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-root.is-idle .hud-bottom {
+  opacity: 0.3;
+}
+
+/* Giant QR Modal */
+.modal-card-giant {
+  width: min(760px, 92vw);
+  padding: 32px 32px 26px;
+  max-height: 94vh;
+  overflow-y: auto;
+}
+
+.qr-frame-giant {
+  width: min(58vh, 520px);
+  height: min(58vh, 520px);
+  max-width: 100%;
+  padding: 18px;
+  margin: 16px auto 12px;
+  border-radius: 26px;
+}
+
+.giant-room-code {
+  font-family: var(--font-mono);
+  font-size: clamp(34px, 6.2vh, 56px);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: var(--accent-2);
+  text-shadow: 0 0 28px var(--theme-glow);
+  margin: 4px 0 6px;
+  padding-left: 0.2em;
+}
+
+/* Join Toasts & Connection Banner */
+.toast-stack {
+  position: fixed;
+  top: 84px;
+  left: 28px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast-item {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent-2) 50%, rgba(255, 255, 255, 0.14));
+  animation: toastIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.toast-item.leaving {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(-20px) scale(0.95); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.conn-banner {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(120, 53, 15, 0.92);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* Danmaku Combo Badge */
+.dm-combo {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--dm-color, #22d3ee);
+}
+
+@keyframes comboPulse {
+  0% { transform: scale(1.7); }
+  100% { transform: scale(1); }
+}
+
+.dm-combo.pulse {
+  display: inline-block;
+  animation: comboPulse 0.35s ease;
 }
